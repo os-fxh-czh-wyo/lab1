@@ -165,6 +165,43 @@
     1. **硬件初始化**：设置基本的 CPU 状态
     2. **设置引导参数**：为内核启动准备必要的环境信息
     3. **跳转到内核加载地址**：最终跳转到 0x80200000（内核入口点）
+   
+此外，在实验中我们还通过调试对`cprintf`的运行逻辑做了一定的探索。可以发现当我们在程序进入`cprintf`指令时，其内部嵌套了预先封装的下层函数：
+
+```bash
+=> 0x80200056 <cprintf+2>:      addi    t1,sp,40
+   0x8020005a <cprintf+6>:      sd      a1,40(sp)
+   0x8020005c <cprintf+8>:      sd      a2,48(sp)
+   0x8020005e <cprintf+10>:     sd      a3,56(sp)
+   0x80200060 <cprintf+12>:     mv      a2,a0
+   0x80200062 <cprintf+14>:     addi    a1,sp,4
+   0x80200064 <cprintf+16>:     auipc   a0,0x0
+   0x80200068 <cprintf+20>:     addi    a0,a0,-40
+   0x8020006c <cprintf+24>:     mv      a3,t1
+   0x8020006e <cprintf+26>:     sd      ra,24(sp)
+   0x80200070 <cprintf+28>:     sd      a4,64(sp)
+   0x80200072 <cprintf+30>:     sd      a5,72(sp)
+   0x80200074 <cprintf+32>:     sd      a6,80(sp)
+   0x80200076 <cprintf+34>:     sd      a7,88(sp)
+   0x80200078 <cprintf+36>:     sw      zero,4(sp)
+   0x8020007a <cprintf+38>:     sd      t1,8(sp)
+   0x8020007c <cprintf+40>:     jal     0x802000f4 <vprintfmt>
+   0x80200080 <cprintf+44>:     ld      ra,24(sp)
+   0x80200082 <cprintf+46>:     lw      a0,4(sp)
+   0x80200084 <cprintf+48>:     addi    sp,sp,96
+   0x80200086 <cprintf+50>:     ret
+   0x80200088 <cons_putc>:      zext.b  a0,a0
+   0x8020008c <cons_putc+4>:    j       0x8020045a <sbi_console_putchar>
+   0x8020008e <printnum>:       addi    sp,sp,-48
+   0x80200090 <printnum+2>:     slli    a6,a3,0x20
+   0x80200094 <printnum+6>:     sd      s0,32(sp)
+   0x80200096 <printnum+8>:     sd      s1,24(sp)
+   0x80200098 <printnum+10>:    sd      s2,16(sp)
+   0x8020009a <printnum+12>:    sd      s4,0(sp)
+   0x8020009c <printnum+14>:    srli    a6,a6,0x20
+```
+
+- 在`sbi_console_putchar`对应的位置打好断点，然后继续运行，发现原来应该一次性输出的字符串每输出一个字符就会在这个断点暂停一次。由此可知，`cprintf`函数是由更底层的函数层层封装得到的，而`sbi_console_putchar`能够输出单个字符。
 
 ## 二、实验中的重要知识点及其与OS原理的对应关系
 
